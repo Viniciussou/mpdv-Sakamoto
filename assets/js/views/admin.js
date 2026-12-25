@@ -1,5 +1,5 @@
 // Telas do MARKETING (acesso administrativo). A autorização real é feita pelo banco (RLS + RPCs).
-import { html, ic, raw, mount, $, $$, on, debounce, norm, toast, confirmDialog, openModal, busy, fmtDate, fmtDateTime, fmtMes, fmtNum, initials, safeUrl } from '../lib/dom.js';
+import { html, ic, raw, mount, $, $$, on, debounce, norm, toast, confirmDialog, openModal, busy, fmtDate, fmtDateTime, fmtMes, fmtNum, fmtPreco, temPreco, parsePreco, initials, safeUrl } from '../lib/dom.js';
 import * as api from '../api.js';
 import { STATUS, TRANSICOES } from '../api.js';
 import { alertBox, emptyState, skeletonBlock, statusBadge, numeroFmt, thumb, stockInfo, timeline, encerramentoBox, historicoList, itensTable, totalItens } from './shared.js';
@@ -191,10 +191,11 @@ export async function produtosView(root, ctx, query = {}) {
     const nq = norm(q);
     const rows = all.filter((m) => (!cat || (m.categoria || 'Outros') === cat) && (!nq || norm(m.nome + ' ' + (m.categoria || '')).includes(nq))
       && (filtro === 'todos' || (filtro === 'ativos' && m.ativo) || (filtro === 'inativos' && !m.ativo) || (filtro === 'baixo' && m.ativo && (Number(m.estoque) || 0) <= Number(m.estoque_minimo))));
-    mount($('#list', root), rows.length ? html`<div class="table-wrap"><table class="table stack-sm"><thead><tr><th>Produto</th><th>Categoria</th><th class="right">Estoque</th><th class="right">Mínimo</th><th>Ativo</th><th></th></tr></thead><tbody>
+    mount($('#list', root), rows.length ? html`<div class="table-wrap"><table class="table stack-sm"><thead><tr><th>Produto</th><th>Categoria</th><th class="right">Preço</th><th class="right">Estoque</th><th class="right">Mínimo</th><th>Ativo</th><th></th></tr></thead><tbody>
       ${rows.map((m) => { const s = stockInfo(m); return html`<tr>
         <td class="cell-main"><div class="row"><div class="thumb-sm">${thumb(m)}</div><div><div class="strong">${m.nome}</div>${m.descricao ? html`<div class="xs muted" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.descricao}</div>` : ''}</div></div></td>
         <td data-label="Categoria" class="muted">${m.categoria || 'Outros'}</td>
+        <td data-label="Preço" class="right nowrap">${fmtPreco(m.preco)}</td>
         <td data-label="Estoque" class="right"><span class="badge ${s.tone}">${s.e} un.</span></td>
         <td data-label="Mínimo" class="right muted">${m.estoque_minimo}</td>
         <td data-label="Ativo"><label class="switch" title="${m.ativo ? 'Visível no catálogo' : 'Oculto no catálogo'}"><input type="checkbox" data-toggle="${m.id}" ${m.ativo ? 'checked' : ''} aria-label="Ativo: ${m.nome}"><span></span></label></td>
@@ -231,6 +232,7 @@ function produtoModal(m, all, reload) {
   const mod = openModal(html`<form id="pf" novalidate><div class="modal-head"><h2>${novo ? 'Novo produto' : 'Editar produto'}</h2><button type="button" class="btn ghost icon sm" data-close aria-label="Fechar">${ic('x')}</button></div>
     <div class="modal-body">
       <div class="field"><label for="p-nome">Nome *</label><input id="p-nome" class="input" required maxlength="140" value="${m?.nome || ''}" autofocus></div>
+      <div class="field"><label for="p-preco">Preço unitário (R$)</label><input id="p-preco" class="input" inputmode="decimal" autocomplete="off" placeholder="Ex.: 12,50" value="${temPreco(m?.preco) ? Number(m.preco).toFixed(2).replace('.', ',') : ''}"></div>
       <div class="row wrap" style="align-items:flex-start"><div class="field grow" style="min-width:180px"><label for="p-cat">Categoria</label><input id="p-cat" class="input" list="cats" maxlength="80" value="${m?.categoria || ''}" placeholder="Ex.: Banners"><datalist id="cats">${cats.map((c) => html`<option value="${c}">`)}</datalist></div>
         <div class="field" style="width:130px"><label for="p-min">Estoque mínimo</label><input id="p-min" class="input" type="number" min="0" value="${m?.estoque_minimo ?? 5}"></div>
         ${novo ? html`<div class="field" style="width:130px"><label for="p-est">Estoque inicial</label><input id="p-est" class="input" type="number" min="0" value="0"></div>` : ''}</div>
@@ -254,7 +256,9 @@ function produtoModal(m, all, reload) {
     ev.preventDefault();
     const nome = $('#p-nome', mod.el).value.trim();
     if (!nome) { showErr('Informe o nome do produto.'); $('#p-nome', mod.el).focus(); return; }
-    const payload = { nome, categoria: $('#p-cat', mod.el).value.trim() || null, descricao: $('#p-desc', mod.el).value.trim() || null,
+    const preco = parsePreco($('#p-preco', mod.el).value);
+    if (Number.isNaN(preco)) { showErr('Preço inválido. Use o formato 12,50.'); $('#p-preco', mod.el).focus(); return; }
+    const payload = { nome, preco, categoria: $('#p-cat', mod.el).value.trim() || null, descricao: $('#p-desc', mod.el).value.trim() || null,
       imagem_url: imagem || null, ativo: $('#p-ativo', mod.el).checked, estoque_minimo: Math.max(0, parseInt($('#p-min', mod.el).value, 10) || 0) };
     if (novo) payload.estoque = Math.max(0, parseInt($('#p-est', mod.el).value, 10) || 0);
     await busy($('#p-save', mod.el), async () => {

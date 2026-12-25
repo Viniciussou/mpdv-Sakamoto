@@ -48,6 +48,19 @@ export function fmtMes(iso) { // '2026-11-01' => 'novembro de 2026'
   return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 }
 export const fmtNum = (n) => Number(n || 0).toLocaleString('pt-BR');
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+export const temPreco = (v) => v !== null && v !== undefined && v !== '';
+export const fmtPreco = (v) => temPreco(v) ? BRL.format(Number(v)) : '—';
+/** "12,50", "1.234,56", "R$ 12.50" => número; vazio => null; inválido => NaN */
+export function parsePreco(txt) {
+  let s = String(txt ?? '').replace(/R\$|\s/g, '');
+  if (!s) return null;
+  if (s.includes(',')) { if (!/^(\d+|\d{1,3}(\.\d{3})+),\d{1,2}$/.test(s)) return NaN; s = s.replace(/\./g, '').replace(',', '.'); }
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  else if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
+  const n = Number(s);
+  return n <= 99999999.99 ? n : NaN;
+}
 export const pad = (n, l = 4) => String(n ?? '').padStart(l, '0');
 export const initials = (s) => String(s || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';
 export const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };

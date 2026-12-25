@@ -12,6 +12,7 @@ assets/js/                  config, api, cart, main (login/rotas/realtime), view
 supabase/01_diagnostico.sql somente leitura — rode primeiro
 supabase/02_migracao.sql    tabelas, RLS, RPCs, triggers, realtime (idempotente)
 supabase/03_storage.sql     bucket de imagens dos produtos
+supabase/05_precos.sql      preços dos produtos (rode depois do 02)
 supabase/04_definir_marketing.sql  promove um usuário a Marketing
 supabase/tests/             testes (banco + ponta a ponta)
 netlify.toml                cabeçalhos de segurança (CSP) para o Netlify
@@ -34,7 +35,7 @@ da coluna `estoque` (o estoque só muda pelas funções, que registram o movimen
 ### Passo a passo
 1. SQL Editor → rode `supabase/01_diagnostico.sql` e confira (principalmente `id` de `materiais_mpdv` e políticas existentes).
 2. Rode `supabase/02_migracao.sql` (pode repetir sem problema; se uma tabela com o mesmo nome já existir e não for nossa, aborta).
-3. Rode `supabase/03_storage.sql`.
+3. Rode `supabase/03_storage.sql` e `supabase/05_precos.sql`.
 4. **Authentication → Providers → Email → desligue “Allow new users to sign up”.** Todo usuário novo vira *vendedor*;
    com o cadastro aberto, qualquer pessoa poderia criar conta e solicitar.
 5. **Authentication → URL Configuration:** em *Site URL* e *Redirect URLs* coloque a URL publicada (usada no “Esqueci minha senha”).
@@ -81,7 +82,7 @@ O `netlify.toml` aplica CSP e demais cabeçalhos.
    `config.js`. Se encontrar chave secreta (`service_role`/`sb_secret_`) no lugar da pública, **o build é abortado**.
    Nada fica no código: sem as variáveis, **o build falha** com mensagem explicando. Para usar outro projeto, defina `MPDV_SUPABASE_URL` e `MPDV_SUPABASE_KEY` (têm prioridade).
 4. **O banco desse projeto novo está vazio.** Abra o painel do Supabase (pela integração → *Open in Supabase*) e rode, nesta ordem,
-   `02_migracao.sql` e `03_storage.sql` (o `materiais_mpdv` é criado se não existir), desligue o cadastro aberto, crie os usuários
+   `02_migracao.sql`, `03_storage.sql` e `05_precos.sql` (o `materiais_mpdv` é criado se não existir), desligue o cadastro aberto, crie os usuários
    e rode `04_definir_marketing.sql` — igual ao passo 1 deste README. Os dados do projeto antigo **não** migram sozinhos.
 5. Depois do deploy, coloque a URL da Vercel em *Authentication → URL Configuration* (Site URL e Redirect URLs).
 6. Redeploy sempre que mudar variáveis (elas só entram no build).

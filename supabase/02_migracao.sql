@@ -45,6 +45,7 @@ begin
 end $$;
 
 alter table public.materiais_mpdv
+  add column if not exists preco          numeric(10,2) check (preco >= 0),
   add column if not exists descricao      text,
   add column if not exists imagem_url     text,
   add column if not exists estoque_minimo integer not null default 5,
@@ -824,7 +825,7 @@ grant select on public.perfis_mpdv, public.solicitacoes_mpdv, public.solicitacao
 
 -- Produtos: Marketing grava (RLS), mas o ESTOQUE só muda pelas RPCs (atômicas e auditadas)
 grant select, insert, delete on public.materiais_mpdv to authenticated;
-grant update (nome, categoria, descricao, imagem_url, ativo, estoque_minimo) on public.materiais_mpdv to authenticated;
+grant update (nome, categoria, descricao, imagem_url, ativo, estoque_minimo, preco) on public.materiais_mpdv to authenticated;
 
 -- Funções: ninguém anônimo; autenticados só as públicas da aplicação
 do $$

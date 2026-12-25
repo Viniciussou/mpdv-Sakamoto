@@ -1,5 +1,5 @@
 // Telas do VENDEDOR: catálogo, carrinho, meus pedidos e acompanhamento.
-import { html, ic, mount, $, on, debounce, norm, toast, confirmDialog, openModal, busy, fmtDate, fmtDateTime, fmtMes, safeUrl } from '../lib/dom.js';
+import { html, ic, mount, $, on, debounce, norm, toast, confirmDialog, openModal, busy, fmtDate, fmtDateTime, fmtMes, fmtPreco, temPreco, safeUrl } from '../lib/dom.js';
 import * as api from '../api.js';
 import { MSG, vendedorPodeCancelar } from '../api.js';
 import { cart } from '../cart.js';
@@ -45,7 +45,7 @@ export async function catalogoView(root, ctx) {
     const s = stockInfo(m), inCart = cart.get(m.id), out = s.e <= 0;
     return html`<article class="product ${out ? 'out' : ''}" data-id="${m.id}">
       <div class="thumb">${thumb(m)}<span class="badge ${s.tone}">${s.label}</span></div>
-      <div class="product-body"><div class="cat">${m.categoria || 'Outros'}</div><h3>${m.nome}</h3>${m.descricao ? html`<p class="desc">${m.descricao}</p>` : ''}
+      <div class="product-body"><div class="cat">${m.categoria || 'Outros'}</div><h3>${m.nome}</h3><div class="price ${temPreco(m.preco) ? '' : 'none'}">${temPreco(m.preco) ? fmtPreco(m.preco) : 'Preço não informado'}</div>${m.descricao ? html`<p class="desc">${m.descricao}</p>` : ''}
         <div class="product-actions">${inCart > 0
           ? html`<div class="stepper" role="group" aria-label="Quantidade de ${m.nome}"><button data-dec="${m.id}" aria-label="Diminuir">${ic('minus', 'sm')}</button><input type="number" min="0" max="${s.e}" value="${inCart}" data-qty="${m.id}" aria-label="Quantidade"><button data-inc="${m.id}" aria-label="Aumentar" ${inCart >= s.e ? 'disabled' : ''}>${ic('plus', 'sm')}</button></div>`
           : html`<button class="btn" data-add="${m.id}" ${out ? 'disabled' : ''}>${ic('plus')}${out ? 'Indisponível' : 'Adicionar'}</button>`}</div></div></article>`;
@@ -76,6 +76,10 @@ export async function carrinhoView(root, ctx) {
   function paint() {
     const lines = cart.entries().map(([id, q]) => ({ m: materiais.find((x) => String(x.id) === id), q })).filter((l) => l.m);
     const sol = estado?.solicitacao;
+    const cents = (l) => Math.round(Number(l.m.preco) * 100) * l.q;
+    const comPreco = lines.filter((l) => temPreco(l.m.preco));
+    const total = comPreco.reduce((a, l) => a + cents(l), 0) / 100;
+    const semPreco = lines.length - comPreco.length;
     const body = $('#body', root);
     if (!lines.length) {
       mount(body, html`${sol ? html`<div style="margin-bottom:18px">${avisoPedidoAtivo(sol)}</div>` : ''}<div class="card">${emptyState('cart', 'Seu carrinho está vazio', 'Explore o catálogo e adicione os materiais que você precisa.', html`<a class="btn" href="#/loja">Ver catálogo</a>`)}</div>`);
@@ -85,13 +89,14 @@ export async function carrinhoView(root, ctx) {
       <div class="cart-layout">
         <div class="card">${lines.map(({ m, q }) => { const s = stockInfo(m); return html`<div class="cart-item">
           <div class="thumb">${thumb(m)}</div>
-          <div><div class="strong">${m.nome}</div><div class="xs muted">${m.categoria || 'Outros'} · ${s.e} disponíveis</div></div>
+          <div><div class="strong">${m.nome}</div><div class="xs muted">${m.categoria || 'Outros'} · ${s.e} disponíveis</div>${temPreco(m.preco) ? html`<div class="small" style="margin-top:4px">${fmtPreco(m.preco)} cada · <b>${fmtPreco(cents({ m, q }) / 100)}</b></div>` : html`<div class="xs muted" style="margin-top:4px">Preço não informado</div>`}</div>
           <div class="cart-ctrl"><div class="stepper sm"><button data-dec="${m.id}" aria-label="Diminuir">${ic('minus', 'sm')}</button><input type="number" min="1" max="${s.e}" value="${q}" data-qty="${m.id}" aria-label="Quantidade de ${m.nome}"><button data-inc="${m.id}" aria-label="Aumentar" ${q >= s.e ? 'disabled' : ''}>${ic('plus', 'sm')}</button></div>
             <button class="btn ghost icon sm" data-rm="${m.id}" aria-label="Remover ${m.nome}" title="Remover">${ic('trash')}</button></div></div>`; })}</div>
         <aside class="card pad summary stack">
           <h2>Resumo</h2>
           <div class="row between"><span class="muted">Produtos diferentes</span><b>${lines.length}</b></div>
           <div class="row between"><span class="muted">Total de itens</span><b>${cart.count()}</b></div>
+          ${comPreco.length ? html`<div class="row between"><span class="muted">Valor total</span><b class="price">${fmtPreco(total)}</b></div>${semPreco ? html`<p class="xs muted">${semPreco} produto(s) sem preço não entram no total.</p>` : ''}` : ''}
           <div class="field"><label for="obs">Observações (opcional)</label><textarea id="obs" class="textarea" maxlength="500" placeholder="Ex.: loja de destino, prazo desejado…">${obs}</textarea></div>
           ${sol ? html`<button class="btn block" disabled>${ic('lock')}Envio bloqueado neste mês</button>` : html`<button id="send" class="btn block">${ic('check')}Enviar solicitação</button>`}
           ${sol ? '' : html`<p class="xs muted">${MSG.AVISO_MENSAL.replace('⚠️ ', '')}</p>`}

@@ -1,4 +1,4 @@
-import { html, ic, fmtShort, fmtDateTime, safeUrl, pad } from '../lib/dom.js';
+import { html, ic, fmtShort, fmtDateTime, fmtPreco, temPreco, safeUrl, pad } from '../lib/dom.js';
 import { STATUS, STATUS_ORDER } from '../api.js';
 
 export const statusBadge = (s) => {
@@ -80,6 +80,10 @@ export function historicoList(s) {
 
 export function itensTable(s) {
   const its = s.solicitacao_itens_mpdv || [];
-  return html`<div class="card"><table class="table"><thead><tr><th>Produto</th><th class="right">Qtd.</th></tr></thead><tbody>${its.map((i) => html`<tr><td><div class="strong">${i.nome_snapshot}</div><div class="xs muted">${i.categoria_snapshot || ''}</div></td><td class="right strong">${i.quantidade}</td></tr>`)}</tbody></table></div>`;
+  const comPreco = its.filter((i) => temPreco(i.preco_unitario));
+  const total = comPreco.reduce((a, i) => a + Math.round(Number(i.preco_unitario) * 100) * i.quantidade, 0) / 100;
+  const mostrar = comPreco.length > 0;
+  return html`<div class="card"><table class="table"><thead><tr><th>Produto</th><th class="right">Qtd.</th>${mostrar ? html`<th class="right">Subtotal</th>` : ''}</tr></thead><tbody>${its.map((i) => html`<tr><td><div class="strong">${i.nome_snapshot}</div><div class="xs muted">${i.categoria_snapshot || ''}${temPreco(i.preco_unitario) ? ` · ${fmtPreco(i.preco_unitario)} cada` : ''}</div></td><td class="right strong">${i.quantidade}</td>${mostrar ? html`<td class="right strong nowrap">${temPreco(i.preco_unitario) ? fmtPreco(Math.round(Number(i.preco_unitario) * 100) * i.quantidade / 100) : '—'}</td>` : ''}</tr>`)}</tbody></table>
+    ${mostrar ? html`<div class="row between" style="padding:12px 20px;border-top:1px solid var(--line)"><span class="muted">Total${comPreco.length < its.length ? ' (itens com preço)' : ''}</span><b>${fmtPreco(total)}</b></div>` : ''}</div>`;
 }
 export const totalItens = (s) => (s.solicitacao_itens_mpdv || []).reduce((a, i) => a + (i.quantidade || 0), 0);

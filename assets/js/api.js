@@ -80,7 +80,7 @@ export const getPerfil = (uid) => call(sb.from('perfis_mpdv').select('id,nome,em
 
 /* ---------- Catálogo ---------- */
 export const listMateriais = () => call(sb.from('materiais_mpdv')
-  .select('id,nome,categoria,descricao,imagem_url,estoque,estoque_minimo,ativo').order('nome'));
+  .select('*').order('nome'));
 
 /* ---------- Vendedor ---------- */
 export const estadoMes = () => rpc('mpdv_estado_mes');
@@ -88,7 +88,7 @@ export const criarSolicitacao = (itens, observacao) => rpc('mpdv_criar_solicitac
 export const cancelarSolicitacao = (id, motivo) => rpc('mpdv_cancelar_solicitacao', { p_id: id, p_motivo: motivo || null });
 
 const SOL_LIST = 'id,numero,vendedor_id,mes_referencia,status,observacao_vendedor,cancelamento_liberado,cancelado_em,cancelado_por_papel,motivo_cancelamento,criado_em,atualizado_em,solicitacao_itens_mpdv(quantidade)';
-const SOL_FULL = '*,vendedor:perfis_mpdv!vendedor_id(id,nome,email),solicitacao_itens_mpdv(id,material_id,nome_snapshot,categoria_snapshot,quantidade),solicitacao_historico_mpdv(id,evento,status_anterior,status_novo,mensagem,usuario_papel,criado_em)';
+const SOL_FULL = '*,vendedor:perfis_mpdv!vendedor_id(id,nome,email),solicitacao_itens_mpdv(*),solicitacao_historico_mpdv(id,evento,status_anterior,status_novo,mensagem,usuario_papel,criado_em)';
 export const listMinhasSolicitacoes = () => call(sb.from('solicitacoes_mpdv').select(SOL_LIST).order('criado_em', { ascending: false }).limit(100));
 export const getSolicitacao = (id) => call(sb.from('solicitacoes_mpdv').select(SOL_FULL).eq('id', id).maybeSingle());
 
